@@ -418,7 +418,8 @@ void WmChat::PerformRequest(std::shared_ptr<RequestMessage> p_RequestMessage)
                          const_cast<char*>(quotedId.c_str()), const_cast<char*>(quotedText.c_str()),
                          const_cast<char*>(quotedSender.c_str()), const_cast<char*>(filePath.c_str()),
                          const_cast<char*>(fileType.c_str()), const_cast<char*>(editMsgId.c_str()),
-                         editMsgSent, const_cast<char*>(mentionsJson.c_str()));
+                         editMsgSent, const_cast<char*>(mentionsJson.c_str()),
+                         sendMessageRequest->chatMessage.isForwarded ? 1 : 0);
         Status::Clear(m_ProfileId, Status::FlagSending);
 
         std::shared_ptr<SendMessageNotify> sendMessageNotify = std::make_shared<SendMessageNotify>(m_ProfileId);
@@ -458,7 +459,7 @@ void WmChat::PerformRequest(std::shared_ptr<RequestMessage> p_RequestMessage)
                        const_cast<char*>(quotedId.c_str()), const_cast<char*>(quotedText.c_str()),
                        const_cast<char*>(quotedSender.c_str()), const_cast<char*>(filePath.c_str()),
                        const_cast<char*>(fileType.c_str()), const_cast<char*>(editMsgId.c_str()),
-                       editMsgSent, const_cast<char*>(editMentionsJson.c_str()));
+                       editMsgSent, const_cast<char*>(editMentionsJson.c_str()), 0 /*isForwarded*/);
         Status::Clear(m_ProfileId, Status::FlagSending);
       }
       break;
@@ -969,7 +970,7 @@ void WmNewGroupMembersNotify(int p_ConnId, char* p_ChatId, char* p_MembersJson)
 
 void WmNewMessagesNotify(int p_ConnId, char* p_ChatId, char* p_MsgId, char* p_SenderId, char* p_Text, int p_FromMe,
                          char* p_QuotedId, char* p_FileId, char* p_FilePath, int p_FileStatus, int p_TimeSent,
-                         int p_IsRead, int p_IsEdited, int p_SortOffset)
+                         int p_IsRead, int p_IsEdited, int p_IsForwarded, int p_SortOffset)
 {
   WmChat* instance = WmChat::GetInstance(p_ConnId);
   if (instance != nullptr)
@@ -983,6 +984,7 @@ void WmNewMessagesNotify(int p_ConnId, char* p_ChatId, char* p_MsgId, char* p_Se
     chatMessage.quotedId = std::string(p_QuotedId);
     chatMessage.isRead = (p_IsRead == 1);
     chatMessage.isEdited = (p_IsEdited == 1);
+    chatMessage.isForwarded = (p_IsForwarded == 1);
 
     // an edit of a message that is not cached (ex: cleared cache, or older than what was synced)
     // takes the branch below and is treated like a new message, so it gets a sort key and its
@@ -995,6 +997,7 @@ void WmNewMessagesNotify(int p_ConnId, char* p_ChatId, char* p_MsgId, char* p_Se
       chatMessage.timeSent = cachedMessages.at(0).timeSent;
       chatMessage.fileInfo = cachedMessages.at(0).fileInfo;
       chatMessage.isRead = cachedMessages.at(0).isRead;
+      chatMessage.isForwarded = cachedMessages.at(0).isForwarded;
     }
     else
     {

@@ -12,6 +12,7 @@
 #include "strutil.h"
 #include "uicolorconfig.h"
 #include "uiconfig.h"
+#include "uiemacskeys.h"
 #include "uikeyconfig.h"
 #include "uimodel.h"
 
@@ -31,6 +32,13 @@ void UiHelpView::Draw()
   {
     std::vector<std::wstring> helpItems;
     AppendHelpItem("other_commands_help", "OtherCmd", helpItems);
+    return !helpItems.empty() ? L" | " + helpItems.at(0) : std::wstring();
+  }();
+
+  static std::wstring entryOtherHelpItem = []()
+  {
+    std::vector<std::wstring> helpItems;
+    AppendHelpItem("other_commands_help", "OtherCmd", helpItems, true /*p_IsEntry*/);
     return !helpItems.empty() ? L" | " + helpItems.at(0) : std::wstring();
   }();
 
@@ -66,22 +74,22 @@ void UiHelpView::Draw()
   static std::vector<std::wstring> editMessageHelpItems = []()
   {
     std::vector<std::wstring> helpItems;
-    AppendHelpItem("send_msg", "Save", helpItems);
-    AppendHelpItem("cancel", "Cancel", helpItems);
+    AppendHelpItem("send_msg", "Save", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("cancel", "Cancel", helpItems, true /*p_IsEntry*/);
     return helpItems;
   }();
 
   static std::vector<std::wstring> mainPreHelpItems = []()
   {
     std::vector<std::wstring> helpItems;
-    AppendHelpItem("send_msg", "SendMsg", helpItems);
-    AppendHelpItem("next_chat", "NextChat", helpItems);
-    AppendHelpItem("unread_chat", "JumpUnrd", helpItems);
+    AppendHelpItem("send_msg", "SendMsg", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("next_chat", "NextChat", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("unread_chat", "JumpUnrd", helpItems, true /*p_IsEntry*/);
 
-    AppendHelpItem("quit", "Quit", helpItems);
-    AppendHelpItem("select_emoji", "AddEmoji", helpItems);
-    AppendHelpItem("goto_chat", "GotoChat", helpItems);
-    AppendHelpItem("transfer", "SendFile", helpItems);
+    AppendHelpItem("quit", "Quit", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("select_emoji", "AddEmoji", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("goto_chat", "GotoChat", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("transfer", "SendFile", helpItems, true /*p_IsEntry*/);
 
     return helpItems;
   }();
@@ -90,24 +98,24 @@ void UiHelpView::Draw()
   {
     std::vector<std::wstring> helpItems;
     AppendHelpItem("ext_edit", "ExtEdit", helpItems);
-    AppendHelpItem("ext_call", "ExtCall", helpItems);
+    AppendHelpItem("ext_call", "ExtCall", helpItems, true /*p_IsEntry*/);
     AppendHelpItem("find", "Find", helpItems);
     AppendHelpItem("find_next", "FindNext", helpItems);
     AppendHelpItem("select_contact", "AddrBook", helpItems);
-    AppendHelpItem("select_mention", "Mention", helpItems);
+    AppendHelpItem("select_mention", "Mention", helpItems, true /*p_IsEntry*/);
     AppendHelpItem("spell", "ExtSpell", helpItems);
     AppendHelpItem("auto_compose", "AutoComp", helpItems);
     AppendHelpItem("decrease_list_width", "DecListW", helpItems);
     AppendHelpItem("increase_list_width", "IncListW", helpItems);
 
-    AppendHelpItem("cut", "Cut", helpItems);
-    AppendHelpItem("copy", "Copy", helpItems);
-    AppendHelpItem("paste", "Paste", helpItems);
+    AppendHelpItem("cut", "Cut", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("copy", "Copy", helpItems, true /*p_IsEntry*/);
+    AppendHelpItem("paste", "Paste", helpItems, true /*p_IsEntry*/);
 
-    AppendHelpItem("toggle_emoji", "TgEmoji", helpItems);
+    AppendHelpItem("toggle_emoji", "TgEmoji", helpItems, true /*p_IsEntry*/);
     AppendHelpItem("toggle_list", "TgList", helpItems);
     AppendHelpItem("toggle_top", "TgTop", helpItems);
-    AppendHelpItem("toggle_help", "TgHelp", helpItems);
+    AppendHelpItem("toggle_help", "TgHelp", helpItems, true /*p_IsEntry*/);
 
     return helpItems;
   }();
@@ -128,8 +136,9 @@ void UiHelpView::Draw()
 
     AppendHelpItem("jump_quoted", "JumpQuoted", helpItems);
     AppendHelpItem("react", "AddReact", helpItems);
-    AppendHelpItem("open_msg", "ExtView", helpItems);
+    AppendHelpItem("open_msg", "ExtView", helpItems, true /*p_IsEntry*/);
     AppendHelpItem("forward_msg", "FwdMsg", helpItems);
+    AppendHelpItem("mark_msg", "MarkMsg", helpItems);
 
     helpItems.insert(std::end(helpItems), std::begin(mainPostHelpItems), std::end(mainPostHelpItems));
     return helpItems;
@@ -141,7 +150,7 @@ void UiHelpView::Draw()
     helpItems.insert(std::end(helpItems), std::begin(mainPreHelpItems), std::end(mainPreHelpItems));
 
     AppendHelpItem("up", "SelectMsg", helpItems);
-    AppendHelpItem("delete_chat", "DelChat", helpItems);
+    AppendHelpItem("delete_chat", "DelChat", helpItems, true /*p_IsEntry*/);
     AppendHelpItem("archive_chat", "ArcChat", helpItems);
     AppendHelpItem("pin", "Pin", helpItems);
 
@@ -165,9 +174,9 @@ void UiHelpView::Draw()
     listDialogHelpViews = GetHelpViews(maxW, listDialogHelpItems, otherHelpItem);
     fileListDialogHelpViews = GetHelpViews(maxW, fileListDialogHelpItems, otherHelpItem);
     messageDialogHelpViews = GetHelpViews(maxW, messageDialogHelpItems, otherHelpItem);
-    editMessageHelpViews = GetHelpViews(maxW, editMessageHelpItems, otherHelpItem);
-    selectHelpViews = GetHelpViews(maxW, mainSelectHelpItems, otherHelpItem);
-    defaultHelpViews = GetHelpViews(maxW, mainDefaultHelpItems, otherHelpItem);
+    editMessageHelpViews = GetHelpViews(maxW, editMessageHelpItems, entryOtherHelpItem);
+    selectHelpViews = GetHelpViews(maxW, mainSelectHelpItems, entryOtherHelpItem);
+    defaultHelpViews = GetHelpViews(maxW, mainDefaultHelpItems, entryOtherHelpItem);
   }
 
   static int colorPair = UiColorConfig::GetColorPair("help_color");
@@ -254,9 +263,12 @@ std::vector<std::wstring> UiHelpView::GetHelpViews(const int p_MaxW, const std::
 }
 
 void UiHelpView::AppendHelpItem(const std::string& p_Func, const std::string& p_Desc,
-                                std::vector<std::wstring>& p_HelpItems)
+                                std::vector<std::wstring>& p_HelpItems, bool p_IsEntry /*= false*/)
 {
-  const std::string keyDisplay = GetKeyDisplay(p_Func);
+  // keys bound by the entry key map, not applicable to dialogs
+  const std::string entryKeyDisplay =
+    (p_IsEntry && UiEmacsKeys::IsEnabled()) ? UiEmacsKeys::GetKeyDisplay(p_Func) : "";
+  const std::string keyDisplay = !entryKeyDisplay.empty() ? entryKeyDisplay : GetKeyDisplay(p_Func);
   if (!keyDisplay.empty())
   {
     const std::string helpItem = keyDisplay + " " + p_Desc;

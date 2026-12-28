@@ -14,6 +14,7 @@
 
 #include "apputil.h"
 #include "emojilist.h"
+#include "termkey.h"
 #include "termutil.h"
 #include "log.h"
 #include "messagecache.h"
@@ -25,8 +26,8 @@
 #include "uidrawutil.h"
 #include "uikeyconfig.h"
 #include "uikeydump.h"
-#include "uikeyinput.h"
 #include "uimodel.h"
+#include "uiterm.h"
 
 Ui::Ui()
 {
@@ -52,12 +53,11 @@ void Ui::Init()
     printf("\033]0;%s\007", m_TerminalTitle.c_str());
   }
 
-  printf("\033[?1004h"); // enable terminal focus in/out event
-  UiKeyInput::EnableMetaSendsEsc();
-
   SysUtil::InitLocale();
 #ifdef HAS_EMOJIWIDTH
   TermUtil::Probe(UiConfig::GetStr("emoji_width") != "off");
+#else
+  TermUtil::Probe(false /*p_EmojiEnabled*/);
 #endif
   initscr();
   UiDrawUtil::SelfCheck();
@@ -67,6 +67,15 @@ void Ui::Init()
   keypad(stdscr, TRUE);
   curs_set(0);
   timeout(0);
+  refresh();
+  UiTerm::EnableModes();
+
+  const std::string keyboardLayout = UiConfig::GetStr("keyboard_layout");
+  if (!TermKey::SetLayout(keyboardLayout))
+  {
+    LOG_WARNING("unknown keyboard layout \"%s\"", keyboardLayout.c_str());
+  }
+
   EmojiList::Init();
   UiKeyConfig::Init(true);
   UiColorConfig::Init();
@@ -83,10 +92,8 @@ void Ui::Cleanup()
   EmojiList::Cleanup();
 
   wclear(stdscr);
+  UiTerm::RestoreModes();
   endwin();
-
-  printf("\033[?1004l"); // disable terminal focus in/out event
-  UiKeyInput::RestoreMetaSendsEsc();
 
   if (!m_TerminalTitle.empty())
   {

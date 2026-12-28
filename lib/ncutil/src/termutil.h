@@ -36,7 +36,17 @@ public:
     bool pad = false;   // output a space after
   };
 
-  static void Probe(bool p_Enabled);
+  // Optional terminal features. To add one: send its query in Probe() and parse the reply
+  // there, then enable it in UiTerm (src/uiterm.cpp).
+  struct Features
+  {
+    bool kittyKeyboard = false;      // kitty keyboard protocol
+    bool synchronizedOutput = false; // mode 2026, frames are drawn at once
+  };
+
+  static void Probe(bool p_EmojiEnabled);
+  static Features FeaturesFromProbe(const std::string& p_Reply); // for tests
+  static const Features& GetFeatures();
   static void Disable();
   static void SetProfile(const Profile& p_Profile); // for tests
   static Profile ProfileFromProbe(int p_Heart, int p_Thumb, int p_Flag, int p_Keycap, const std::string& p_XtVersion,

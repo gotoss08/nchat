@@ -7,6 +7,8 @@
 
 #include "uiview.h"
 
+#include <algorithm>
+
 #include "log.h"
 #include "uiconfig.h"
 #include "uientryview.h"
@@ -17,6 +19,7 @@
 #include "uilistview.h"
 #include "uiscreen.h"
 #include "uistatusview.h"
+#include "uiterm.h"
 #include "uitopview.h"
 #include "uiviewbase.h"
 
@@ -29,7 +32,9 @@ UiView::UiView(UiModel* p_UiModel)
   m_StatusEnabled = UiConfig::GetBool("status_enabled");
   m_TopEnabled = UiConfig::GetBool("top_enabled");
   m_ListWidth = UiConfig::GetNum("list_width");
-  m_EntryHeight = std::max(1, UiConfig::GetNum("entry_height"));
+  m_EntryHeightMin = std::max(1, UiConfig::GetNum("entry_height"));
+  m_EntryHeightMaxPercent = UiConfig::GetNum("entry_height_max_percent");
+  m_EntryHeight = m_EntryHeightMin;
 }
 
 UiView::~UiView()
@@ -43,6 +48,7 @@ UiView::~UiView()
 
 void UiView::Init()
 {
+  m_FrameDirty = true;
   m_UiScreen = std::make_shared<UiScreen>();
 
   {
@@ -123,8 +129,13 @@ void UiView::Draw()
   m_UiEntryView->Draw();
 
   // Views only stage their updates (wnoutrefresh), flush all in one go to avoid partially drawn frames
+  const bool isFrame = m_FrameDirty;
+  m_FrameDirty = false;
+  if (isFrame) UiTerm::BeginFrame();
+
   doupdate();
   curs_set(1);
+  if (isFrame) UiTerm::EndFrame();
 }
 
 void UiView::TerminalBell()
@@ -176,26 +187,31 @@ bool UiView::GetListEnabled()
 void UiView::SetListDirty(bool p_Dirty)
 {
   m_UiListView->SetDirty(p_Dirty);
+  m_FrameDirty |= p_Dirty;
 }
 
 void UiView::SetStatusDirty(bool p_Dirty)
 {
   m_UiStatusView->SetDirty(p_Dirty);
+  m_FrameDirty |= p_Dirty;
 }
 
 void UiView::SetHistoryDirty(bool p_Dirty)
 {
   m_UiHistoryView->SetDirty(p_Dirty);
+  m_FrameDirty |= p_Dirty;
 }
 
 void UiView::SetHelpDirty(bool p_Dirty)
 {
   m_UiHelpView->SetDirty(p_Dirty);
+  m_FrameDirty |= p_Dirty;
 }
 
 void UiView::SetEntryDirty(bool p_Dirty)
 {
   m_UiEntryView->SetDirty(p_Dirty);
+  m_FrameDirty |= p_Dirty;
 }
 
 int UiView::GetHistoryShowCount()
@@ -211,6 +227,17 @@ int UiView::GetHistoryLines()
 int UiView::GetEntryWidth()
 {
   return m_UiEntryView->W();
+}
+
+// Fits the entry height to the number of text lines, returns true if views need to be reinitialized
+bool UiView::SetEntryLines(int p_Lines)
+{
+  const int maxHeight = std::max(m_EntryHeightMin, m_UiScreen->H() * m_EntryHeightMaxPercent / 100);
+  const int height = std::max(m_EntryHeightMin, std::min(p_Lines, maxHeight));
+  if (height == m_EntryHeight) return false;
+
+  m_EntryHeight = height;
+  return true;
 }
 
 int UiView::GetScreenWidth()

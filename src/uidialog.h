@@ -43,6 +43,9 @@ public:
 
   void SetFooter(const std::string& p_Footer);
 
+protected:
+  static bool IsCancelKey(wint_t p_Key);
+
 private:
   void DrawBorder();
 

@@ -37,6 +37,7 @@
 #include "uifilelistdialog.h"
 #include "uikeyconfig.h"
 #include "uikeyinput.h"
+#include "uiterm.h"
 #include "uimessagedialog.h"
 #include "uitextinputdialog.h"
 #include "uiview.h"
@@ -48,6 +49,26 @@
 const std::pair<std::string, std::string> UiModel::Impl::s_ChatNone;
 
 UiModel::Impl::Impl(UiModel* p_UiModel)
+  : m_EmacsKeys([this]()
+  {
+    std::string text = Clipboard::GetText();
+    if (text == m_LastSetClipboard) return std::wstring();
+
+    text = StrUtil::Textize(text);
+    if (m_View->GetEmojiEnabled())
+    {
+      text = StrUtil::Emojize(text, true /*p_Pad*/);
+    }
+
+    SanitizeEntryStr(text);
+    return StrUtil::ToWString(text);
+  }, [this](const std::wstring& p_Text)
+  {
+    std::wstring text = p_Text;
+    text.erase(std::remove(text.begin(), text.end(), (wchar_t)EMOJI_PAD), text.end());
+    m_LastSetClipboard = StrUtil::ToString(text);
+    Clipboard::SetText(m_LastSetClipboard);
+  })
 {
   m_View = std::make_shared<UiView>(p_UiModel);
 }
@@ -84,24 +105,21 @@ void UiModel::Impl::TerminalResize()
 {
   SetHelpOffset(0);
   ReinitView();
+  UpdateEntry();
 }
 
 void UiModel::Impl::TerminalControlPause()
 {
   m_TermLines = LINES;
   m_TermCols = COLS;
-  printf("\033[?1004l"); // disable terminal focus in/out event
-  UiKeyInput::RestoreMetaSendsEsc();
-  fflush(stdout);
+  UiTerm::RestoreModes();
   endwin();
 }
 
 void UiModel::Impl::TerminalControlResume()
 {
   refresh();
-  printf("\033[?1004h"); // enable terminal focus in/out event
-  UiKeyInput::EnableMetaSendsEsc();
-  fflush(stdout);
+  UiTerm::EnableModes();
   wint_t key = 0;
   while (UiKeyInput::GetWch(&key) != ERR)
   {
@@ -219,6 +237,205 @@ void UiModel::Impl::OnKeyOtherCommandsHelp()
   m_View->Draw();
 }
 
+bool UiModel::Impl::EmacsKeyHandler(wint_t& p_Key)
+{
+  AnyUserKeyInput();
+
+  const std::string profileId = m_CurrentChat.first;
+  const std::string chatId = m_CurrentChat.second;
+  int& entryPos = m_EntryPos[profileId][chatId];
+  std::wstring& entryStr = m_EntryStr[profileId][chatId];
+  const bool isSelect = GetSelectMessageActive() && !GetEditMessageActive();
+  const bool isTextFocus = !isSelect || !entryStr.empty();
+  const std::wstring prevStatus = GetEntryStatus();
+
+  UiEmacsKeys::Entry entry = { profileId + "/" + chatId, entryStr, entryPos, isTextFocus, isSelect };
+  int count = 1;
+  const UiEmacsKeys::Action action = m_EmacsKeys.HandleKey(p_Key, entry, count);
+  switch (action)
+  {
+    case UiEmacsKeys::ActionTextChanged:
+      SetTyping(profileId, chatId, true);
+      break;
+
+    case UiEmacsKeys::ActionPrevLine:
+    case UiEmacsKeys::ActionNextLine:
+      if ((action == UiEmacsKeys::ActionPrevLine) && (entryPos == 0) && !isSelect && !GetEditMessageActive() &&
+          !m_Messages[profileId][chatId].empty())
+      {
+        SetSelectMessageActive(true);
+        UpdateHistory();
+        break;
+      }
+
+      for (int i = 0; i < count; ++i)
+      {
+        MoveEntryLine(action == UiEmacsKeys::ActionPrevLine);
+      }
+      break;
+
+    case UiEmacsKeys::ActionEndSelect:
+      ResetMessageOffset();
+      SetSelectMessageActive(false);
+      UpdateHistory();
+      break;
+
+    default:
+      break;
+  }
+
+  if (GetEntryStatus() != prevStatus)
+  {
+    UpdateStatus();
+  }
+
+  if (action == UiEmacsKeys::ActionPass) return true;
+
+  UpdateEntry();
+  return false;
+}
+
+std::wstring UiModel::Impl::GetEntryStatus()
+{
+  if (!m_EmacsKeys.GetEcho().empty()) return m_EmacsKeys.GetEcho();
+
+  if (!m_MarkedMessages.empty() && (m_MarkedChat == m_CurrentChat))
+  {
+    return L"Marked: " + std::to_wstring(m_MarkedMessages.size());
+  }
+
+  if (!GetEditMessageActive()) return L"";
+
+  const std::unordered_map<std::string, ChatMessage>& messages = m_Messages[m_CurrentChat.first][m_CurrentChat.second];
+  auto it = messages.find(m_EditMessageId);
+  std::string text = (it != messages.end()) ? it->second.text : "";
+  std::replace(text.begin(), text.end(), '\n', ' ');
+  return L"Editing: " + StrUtil::ToWString(text);
+}
+
+int UiModel::Impl::GetEntryMark()
+{
+  return m_EmacsKeys.GetActiveMark(m_CurrentChat.first + "/" + m_CurrentChat.second);
+}
+
+void UiModel::Impl::OnKeyMarkMsg()
+{
+  AnyUserKeyInput();
+  if (!GetSelectMessageActive() || GetEditMessageActive()) return;
+
+  const std::vector<std::string>& messageVec = m_MessageVec[m_CurrentChat.first][m_CurrentChat.second];
+  const int messageOffset = m_MessageOffset[m_CurrentChat.first][m_CurrentChat.second];
+  if (messageOffset >= (int)messageVec.size()) return;
+
+  if (m_MarkedChat != m_CurrentChat)
+  {
+    m_MarkedChat = m_CurrentChat;
+    m_MarkedMessages.clear();
+  }
+
+  const std::string& msgId = messageVec.at(messageOffset);
+  if (m_MarkedMessages.erase(msgId) == 0)
+  {
+    m_MarkedMessages.insert(msgId);
+  }
+
+  UpdateStatus();
+  UpdateHistory();
+}
+
+bool UiModel::Impl::IsMessageMarked(const std::string& p_MsgId)
+{
+  return (m_MarkedChat == m_CurrentChat) && (m_MarkedMessages.count(p_MsgId) > 0);
+}
+
+// Returns marked messages in chronological order, or the selected message if none are marked
+std::vector<ChatMessage> UiModel::Impl::GetSelectedMessages()
+{
+  const std::vector<std::string>& messageVec = m_MessageVec[m_CurrentChat.first][m_CurrentChat.second];
+  const std::unordered_map<std::string, ChatMessage>& messages = m_Messages[m_CurrentChat.first][m_CurrentChat.second];
+
+  std::vector<std::string> msgIds;
+  std::copy_if(messageVec.rbegin(), messageVec.rend(), std::back_inserter(msgIds),
+               [this](const std::string& p_MsgId) { return IsMessageMarked(p_MsgId); });
+
+  const int messageOffset = m_MessageOffset[m_CurrentChat.first][m_CurrentChat.second];
+  if (msgIds.empty() && (messageOffset < (int)messageVec.size()))
+  {
+    msgIds.push_back(messageVec.at(messageOffset));
+  }
+
+  std::vector<ChatMessage> selectedMessages;
+  for (const std::string& msgId : msgIds)
+  {
+    auto it = messages.find(msgId);
+    if (it != messages.end())
+    {
+      selectedMessages.push_back(it->second);
+    }
+    else
+    {
+      LOG_WARNING("message %s missing", msgId.c_str());
+    }
+  }
+
+  return selectedMessages;
+}
+
+void UiModel::Impl::MoveEntryLine(bool p_IsUp)
+{
+  int& entryPos = GetEntryPos();
+  const std::wstring& entryStr = GetEntryStr();
+  int cx = 0;
+  int cy = 0;
+  int width = m_View->GetEntryWidth();
+  std::vector<std::wstring> lines =
+    StrUtil::WordWrap(entryStr, width, false, false, false, 2, entryPos, cy, cx);
+
+  if (p_IsUp)
+  {
+    if (cy > 0)
+    {
+      int stepsBack = 0;
+      int prevLineLen = lines.at(cy - 1).size();
+      if (prevLineLen > cx)
+      {
+        stepsBack = prevLineLen + 1;
+      }
+      else
+      {
+        stepsBack = cx + 1;
+      }
+
+      stepsBack = std::min(stepsBack, width);
+      entryPos = NumUtil::Bound(0, entryPos - stepsBack, (int)entryStr.size());
+      entryPos = StrUtil::SnapCursorPos(entryStr, entryPos);
+    }
+    else
+    {
+      entryPos = 0;
+    }
+  }
+  else if (entryPos < (int)entryStr.size())
+  {
+    int stepsForward = (int)lines.at(cy).size() - cx + 1;
+    if ((cy + 1) < (int)lines.size())
+    {
+      if ((int)lines.at(cy + 1).size() > cx)
+      {
+        stepsForward += cx;
+      }
+      else
+      {
+        stepsForward += lines.at(cy + 1).size();
+      }
+    }
+
+    stepsForward = std::min(stepsForward, width);
+    entryPos = NumUtil::Bound(0, entryPos + stepsForward, (int)entryStr.size());
+    entryPos = StrUtil::SnapCursorPos(entryStr, entryPos);
+  }
+}
+
 void UiModel::Impl::EntryKeyHandler(wint_t p_Key)
 {
   AnyUserKeyInput();
@@ -265,32 +482,7 @@ void UiModel::Impl::EntryKeyHandler(wint_t p_Key)
       }
       else
       {
-        int cx = 0;
-        int cy = 0;
-        int width = m_View->GetEntryWidth();
-        std::vector<std::wstring> lines =
-          StrUtil::WordWrap(entryStr, width, false, false, false, 2, entryPos, cy, cx);
-        if (cy > 0)
-        {
-          int stepsBack = 0;
-          int prevLineLen = lines.at(cy - 1).size();
-          if (prevLineLen > cx)
-          {
-            stepsBack = prevLineLen + 1;
-          }
-          else
-          {
-            stepsBack = cx + 1;
-          }
-
-          stepsBack = std::min(stepsBack, width);
-          entryPos = NumUtil::Bound(0, entryPos - stepsBack, (int)entryStr.size());
-          entryPos = StrUtil::SnapCursorPos(entryStr, entryPos);
-        }
-        else
-        {
-          entryPos = 0;
-        }
+        MoveEntryLine(true /*p_IsUp*/);
       }
     }
 
@@ -311,31 +503,7 @@ void UiModel::Impl::EntryKeyHandler(wint_t p_Key)
     }
     else
     {
-      if (entryPos < (int)entryStr.size())
-      {
-        int cx = 0;
-        int cy = 0;
-        int width = m_View->GetEntryWidth();
-        std::vector<std::wstring> lines =
-          StrUtil::WordWrap(entryStr, width, false, false, false, 2, entryPos, cy, cx);
-
-        int stepsForward = (int)lines.at(cy).size() - cx + 1;
-        if ((cy + 1) < (int)lines.size())
-        {
-          if ((int)lines.at(cy + 1).size() > cx)
-          {
-            stepsForward += cx;
-          }
-          else
-          {
-            stepsForward += lines.at(cy + 1).size();
-          }
-        }
-
-        stepsForward = std::min(stepsForward, width);
-        entryPos = NumUtil::Bound(0, entryPos + stepsForward, (int)entryStr.size());
-        entryPos = StrUtil::SnapCursorPos(entryStr, entryPos);
-      }
+      MoveEntryLine(false /*p_IsUp*/);
     }
 
     UpdateHistory();
@@ -3105,6 +3273,15 @@ void UiModel::Impl::UpdateHelp()
 
 void UiModel::Impl::UpdateEntry()
 {
+  int cx = 0;
+  int cy = 0;
+  const int lines = StrUtil::WordWrap(GetEntryStr(), m_View->GetEntryWidth(), false, false, false, 2, GetEntryPos(),
+                                      cy, cx).size();
+  if (m_View->SetEntryLines(std::max(lines, cy + 1)))
+  {
+    ReinitView();
+  }
+
   m_View->SetEntryDirty(true);
 }
 
@@ -3182,6 +3359,12 @@ bool UiModel::Impl::GetSelectMessageActive()
 void UiModel::Impl::SetSelectMessageActive(bool p_SelectMessageActive)
 {
   m_SelectMessageActive = p_SelectMessageActive;
+  if (!m_SelectMessageActive)
+  {
+    m_MarkedMessages.clear();
+    UpdateStatus();
+  }
+
   SetHelpOffset(0);
   UpdateHelp();
 }
@@ -3235,6 +3418,7 @@ void UiModel::Impl::SetEditMessageActive(bool p_EditMessageActive)
     m_EditMessageId.clear();
   }
 
+  UpdateStatus();
   SetHelpOffset(0);
   UpdateHelp();
 }
@@ -3549,8 +3733,16 @@ void UiModel::Impl::Copy()
 
   if (GetSelectMessageActive())
   {
-    std::string text = UiModel::Impl::GetSelectedMessageText();
-    Clipboard::SetText(text);
+    std::vector<std::string> texts;
+    for (const ChatMessage& message : GetSelectedMessages())
+    {
+      if (!message.text.empty())
+      {
+        texts.push_back(message.text);
+      }
+    }
+
+    Clipboard::SetText(StrUtil::Join(texts, "\n"));
   }
   else
   {
@@ -4389,34 +4581,10 @@ void UiModel::Impl::ForwardMessage(const std::pair<std::string, std::string>& p_
 
 void UiModel::Impl::PerformForwardMessage(const std::pair<std::string, std::string>& p_Chat)
 {
-  ChatMessage message;
-  std::string profileId;
-  std::string chatId;
-
-  {
-    profileId = m_CurrentChat.first;
-    chatId = m_CurrentChat.second;
-    const std::vector<std::string>& messageVec = m_MessageVec[profileId][chatId];
-    const int messageOffset = m_MessageOffset[profileId][chatId];
-    const std::unordered_map<std::string, ChatMessage>& messages =
-      m_Messages[profileId][chatId];
-
-    auto it = std::next(messageVec.begin(), messageOffset);
-    if (it == messageVec.end())
-    {
-      LOG_WARNING("error finding selected message id");
-      return;
-    }
-
-    auto msg = messages.find(*it);
-    if (msg == messages.end())
-    {
-      LOG_WARNING("error finding selected message content");
-      return;
-    }
-
-    message = msg->second;
-  }
+  const std::string profileId = m_CurrentChat.first;
+  const std::string chatId = m_CurrentChat.second;
+  const std::vector<ChatMessage> messages = GetSelectedMessages();
+  if (messages.empty()) return;
 
   // switch current chat to recipient
   bool found = false;
@@ -4442,15 +4610,19 @@ void UiModel::Impl::PerformForwardMessage(const std::pair<std::string, std::stri
     return;
   }
 
-  std::shared_ptr<SendMessageRequest> sendMessageRequest =
-    std::make_shared<SendMessageRequest>();
+  for (const ChatMessage& message : messages)
+  {
+    std::shared_ptr<SendMessageRequest> sendMessageRequest =
+      std::make_shared<SendMessageRequest>();
 
-  // copy file, text and use selected chat
-  sendMessageRequest->chatMessage.fileInfo = message.fileInfo;
-  sendMessageRequest->chatMessage.text = message.text;
-  sendMessageRequest->chatId = p_Chat.second;
+    // copy file, text and use selected chat
+    sendMessageRequest->chatMessage.fileInfo = message.fileInfo;
+    sendMessageRequest->chatMessage.text = message.text;
+    sendMessageRequest->chatMessage.isForwarded = message.isForwarded || !message.isOutgoing;
+    sendMessageRequest->chatId = p_Chat.second;
 
-  SendProtocolRequest(p_Chat.first, sendMessageRequest);
+    SendProtocolRequest(p_Chat.first, sendMessageRequest);
+  }
 
   // reset message offset and selection mode
   m_MessageOffset[profileId][chatId] = 0;
@@ -4751,6 +4923,13 @@ void UiModel::KeyHandler(wint_t p_Key)
 
   static wint_t keyAutoCompose = UiKeyConfig::GetKey("auto_compose");
   static wint_t keySelectMention = UiKeyConfig::GetKey("select_mention");
+  static wint_t keyMarkMsg = UiKeyConfig::GetKey("mark_msg");
+
+  if (UiEmacsKeys::IsEnabled())
+  {
+    std::unique_lock<owned_mutex> lock(m_ModelMutex);
+    if (!GetImpl().EmacsKeyHandler(p_Key)) return;
+  }
 
   if (p_Key == keyTerminalResize)
   {
@@ -4977,6 +5156,11 @@ void UiModel::KeyHandler(wint_t p_Key)
   else if (p_Key == keyAutoCompose)
   {
     OnKeyAutoCompose();
+  }
+  else if (p_Key == keyMarkMsg)
+  {
+    std::unique_lock<owned_mutex> lock(m_ModelMutex);
+    GetImpl().OnKeyMarkMsg();
   }
   else
   {
@@ -5286,6 +5470,24 @@ std::string UiModel::GetProfileSuffixLocked(const std::string& p_ProfileId)
 {
   nc_assert(m_ModelMutex.owns_lock());
   return GetImpl().GetProfileSuffix(p_ProfileId);
+}
+
+bool UiModel::IsMessageMarkedLocked(const std::string& p_MsgId)
+{
+  nc_assert(m_ModelMutex.owns_lock());
+  return GetImpl().IsMessageMarked(p_MsgId);
+}
+
+int UiModel::GetEntryMarkLocked()
+{
+  nc_assert(m_ModelMutex.owns_lock());
+  return GetImpl().GetEntryMark();
+}
+
+std::wstring UiModel::GetEntryStatusLocked()
+{
+  nc_assert(m_ModelMutex.owns_lock());
+  return GetImpl().GetEntryStatus();
 }
 
 bool UiModel::GetSelectMessageActiveLocked()

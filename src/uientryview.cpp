@@ -52,13 +52,42 @@ void UiEntryView::Draw()
 
   int yoffs = (cy < (m_H - 1)) ? 0 : (cy - (m_H - 1));
 
+  std::pair<int, int> regionBegin(cy, cx);
+  std::pair<int, int> regionEnd(cy, cx);
+  const int mark = m_Model->GetEntryMarkLocked();
+  if (mark >= 0)
+  {
+    std::pair<int, int>& end = (mark < inputPos) ? regionBegin : regionEnd;
+    StrUtil::WordWrap(input, m_W, false, false, false, 2, mark, end.first, end.second);
+  }
+
+  auto GetRegion = [&](int p_Line, int p_Size)
+  {
+    if ((p_Line < regionBegin.first) || (p_Line > regionEnd.first)) return std::make_pair(p_Size, p_Size);
+
+    const int begin = (p_Line == regionBegin.first) ? std::min(regionBegin.second, p_Size) : 0;
+    const int end = (p_Line == regionEnd.first) ? std::min(regionEnd.second, p_Size) : p_Size;
+    return std::make_pair(begin, end);
+  };
+
+  auto DrawText = [&](int p_Y, std::wstring p_Text)
+  {
+    p_Text.erase(std::remove(p_Text.begin(), p_Text.end(), EMOJI_PAD), p_Text.end());
+    UiDrawUtil::AddWStr(m_Win, p_Y, getcurx(m_Win), p_Text);
+  };
+
   for (int i = 0; i < m_H; ++i)
   {
     if ((i + yoffs) < (int)lines.size())
     {
+      wmove(m_Win, i, 0);
       line = lines.at(i + yoffs).c_str();
-      line.erase(std::remove(line.begin(), line.end(), EMOJI_PAD), line.end());
-      UiDrawUtil::AddWStr(m_Win, i, 0, line);
+      const std::pair<int, int> region = GetRegion(i + yoffs, line.size());
+      DrawText(i, line.substr(0, region.first));
+      wattron(m_Win, A_REVERSE);
+      DrawText(i, line.substr(region.first, region.second - region.first));
+      wattroff(m_Win, A_REVERSE);
+      DrawText(i, line.substr(region.second));
     }
   }
 

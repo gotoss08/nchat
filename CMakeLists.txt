@@ -463,6 +463,8 @@ add_executable(nchat
   src/uidialog.h
   src/uidrawutil.cpp
   src/uidrawutil.h
+  src/uiemacskeys.cpp
+  src/uiemacskeys.h
   src/uiemojilistdialog.cpp
   src/uiemojilistdialog.h
   src/uientryview.cpp
@@ -493,6 +495,8 @@ add_executable(nchat
   src/uiscreen.h
   src/uistatusview.cpp
   src/uistatusview.h
+  src/uiterm.cpp
+  src/uiterm.h
   src/uitextinputdialog.cpp
   src/uitextinputdialog.h
   src/uitopview.cpp

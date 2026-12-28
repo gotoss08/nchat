@@ -17,6 +17,7 @@
 #include "apputil.h"
 #include "owned_mutex.h"
 #include "protocol.h"
+#include "uiemacskeys.h"
 
 class UiView;
 
@@ -44,6 +45,11 @@ private:
     void SendMessage();
     void OnKeyOtherCommandsHelp();
     void EntryKeyHandler(wint_t p_Key);
+    bool EmacsKeyHandler(wint_t& p_Key);
+    std::wstring GetEntryStatus();
+    int GetEntryMark();
+    void OnKeyMarkMsg();
+    bool IsMessageMarked(const std::string& p_MsgId);
     void SetTyping(const std::string& p_ProfileId, const std::string& p_ChatId, bool p_IsTyping);
 
     void OnKeyNextChat();
@@ -221,6 +227,8 @@ private:
     void DesktopNotify(const std::string& p_Name, const std::string& p_Text);
     void SetHistoryInteraction(bool p_HistoryInteraction);
     std::string GetSelectedMessageText();
+    std::vector<ChatMessage> GetSelectedMessages();
+    void MoveEntryLine(bool p_IsUp);
     void Clear(bool p_AllowUndo);
     void SaveEditMessage();
     std::string EntryStrToSendStr(const std::wstring& p_EntryStr);
@@ -276,6 +284,12 @@ private:
 
     std::unordered_map<std::string, std::unordered_map<std::string, std::wstring>> m_EntryStr;
     std::unordered_map<std::string, std::unordered_map<std::string, int>> m_EntryPos;
+
+    std::string m_LastSetClipboard;
+    UiEmacsKeys m_EmacsKeys;
+
+    std::pair<std::string, std::string> m_MarkedChat;
+    std::unordered_set<std::string> m_MarkedMessages;
 
     std::unordered_map<std::string, std::unordered_map<std::string, std::wstring>> m_EntryStrCleared;
     std::unordered_map<std::string, std::unordered_map<std::string, int>> m_EntryPosCleared;
@@ -369,7 +383,9 @@ public:
   std::pair<std::string, std::string>& GetCurrentChatLocked();
   bool GetEditMessageActiveLocked();
   bool GetEmojiEnabledLocked();
+  int GetEntryMarkLocked();
   int GetEntryPosLocked();
+  std::wstring GetEntryStatusLocked();
   std::wstring GetEntryStrLocked();
   int GetHelpOffsetLocked();
   int64_t GetLastMessageTimeLocked(const std::string& p_ProfileId, const std::string& p_ChatId);
@@ -383,6 +399,7 @@ public:
   std::string GetProfileDisplayNameLocked(const std::string& p_ProfileId);
   std::string GetProfileSuffixLocked(const std::string& p_ProfileId);
   bool GetSelectMessageActiveLocked();
+  bool IsMessageMarkedLocked(const std::string& p_MsgId);
 
   void DownloadAttachmentLocked(const std::string& p_ProfileId, const std::string& p_ChatId, const std::string& p_MsgId,
                                 const std::string& p_FileId, DownloadFileAction p_DownloadFileAction);

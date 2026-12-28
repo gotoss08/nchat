@@ -211,6 +211,7 @@ struct ChatMessage
   bool isEdited = false;
   bool isDeleted = false;
   bool isPinned = false;
+  bool isForwarded = false; // only set by wmchat
   bool hasMention = false; // only required for tgchat, not db cached
 };
 

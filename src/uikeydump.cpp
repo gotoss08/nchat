@@ -17,15 +17,26 @@
 #include "uiconfig.h"
 #include "uicontroller.h"
 #include "uikeyconfig.h"
-#include "uikeyinput.h"
+#include "uiterm.h"
 
 // #define USE_KEY_CONFIG 1
+
+// Reads undecoded input, to show the sequences usable in key.conf
+static int GetRawWch(wint_t* p_Wch)
+{
+  const int rv = get_wch(p_Wch);
+  if (rv == KEY_CODE_YES)
+  {
+    *p_Wch = UiKeyConfig::GetOffsettedKeyCode(*p_Wch, true);
+  }
+
+  return rv;
+}
 
 void UiKeyDump::Run()
 {
   UiConfig::Init();
-  printf("\033[?1004h");
-  UiKeyInput::EnableMetaSendsEsc();
+  UiConfig::SetBool("keyboard_protocol", false); // not saved
   SysUtil::InitLocale();
   initscr();
   noecho();
@@ -38,6 +49,7 @@ void UiKeyDump::Run()
 
   printw("key code dump mode - press ctrl-c to exit\n");
   refresh();
+  UiTerm::EnableModes();
 
   UiKeyConfig::Init(false);
   UiController uiController;
@@ -80,7 +92,7 @@ void UiKeyDump::Run()
       int count = 0;
       wint_t key = 0;
       wint_t keyOk = 0;
-      while (UiKeyInput::GetWch(&key) != ERR)
+      while (GetRawWch(&key) != ERR)
       {
         keyOk = key;
         ++count;
@@ -127,7 +139,6 @@ void UiKeyDump::Run()
   UiKeyConfig::Cleanup();
 
   wclear(stdscr);
+  UiTerm::RestoreModes();
   endwin();
-  printf("\033[?1004l");
-  UiKeyInput::RestoreMetaSendsEsc();
 }

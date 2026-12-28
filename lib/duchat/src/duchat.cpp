@@ -43,7 +43,7 @@ std::string DuChat::GetProfileId() const
 bool DuChat::HasFeature(ProtocolFeature p_ProtocolFeature) const
 {
   static int customFeatures =
-    FeatureAutoGetContactsOnLogin;
+    FeatureAutoGetContactsOnLogin | FeatureEditMessagesWithinTwoDays;
   return (p_ProtocolFeature & customFeatures);
 }
 
@@ -416,7 +416,9 @@ void DuChat::PerformRequest(std::shared_ptr<RequestMessage> p_RequestMessage)
         m_MessageHandler(sendMessageNotify);
 
         // echo sent message, kept in memory only for the current session
-        const int64_t timeSent = TimeUtil::GetCurrentTimeMSec();
+        static int64_t lastTimeSent = 0;
+        const int64_t timeSent = std::max(TimeUtil::GetCurrentTimeMSec(), lastTimeSent + 1);
+        lastTimeSent = timeSent;
         ChatMessage chatMessage = sendMessageRequest->chatMessage;
         chatMessage.id = "Stanley_0_" + std::to_string(timeSent);
         chatMessage.senderId = "Stanley_0";
@@ -437,6 +439,29 @@ void DuChat::PerformRequest(std::shared_ptr<RequestMessage> p_RequestMessage)
           std::make_shared<NewMessagesNotify>(m_ProfileId);
         newMessagesNotify->success = true;
         newMessagesNotify->chatId = sendMessageRequest->chatId;
+        newMessagesNotify->chatMessages.push_back(chatMessage);
+        m_MessageHandler(newMessagesNotify);
+      }
+      break;
+
+    case EditMessageRequestType:
+      {
+        std::shared_ptr<EditMessageRequest> editMessageRequest =
+          std::static_pointer_cast<EditMessageRequest>(p_RequestMessage);
+        ChatMessage chatMessage = editMessageRequest->chatMessage;
+        chatMessage.isEdited = true;
+        for (ChatMessage& message : s_Messages[editMessageRequest->chatId])
+        {
+          if (message.id == editMessageRequest->msgId)
+          {
+            message = chatMessage;
+          }
+        }
+
+        std::shared_ptr<NewMessagesNotify> newMessagesNotify =
+          std::make_shared<NewMessagesNotify>(m_ProfileId);
+        newMessagesNotify->success = true;
+        newMessagesNotify->chatId = editMessageRequest->chatId;
         newMessagesNotify->chatMessages.push_back(chatMessage);
         m_MessageHandler(newMessagesNotify);
       }

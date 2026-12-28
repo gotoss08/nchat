@@ -84,8 +84,12 @@ add_library(ncutil ${LIBRARY_LINKING_TYPE}
   src/strutil.h
   src/sysutil.cpp
   src/sysutil.h
+  src/termkey.cpp
+  src/termkey.h
   src/termutil.cpp
   src/termutil.h
+  src/textedit.cpp
+  src/textedit.h
   src/textwrap.cpp
   src/textwrap.h
   src/timeutil.cpp

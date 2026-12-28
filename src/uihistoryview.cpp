@@ -231,6 +231,13 @@ void UiHistoryView::Draw()
       wlines.insert(wlines.begin(), fileStr);
     }
 
+    // Forwarded
+    if (msg.isForwarded)
+    {
+      static const std::wstring forwardedIndicator = StrUtil::ToWString(UiConfig::GetStr("forwarded_indicator"));
+      wlines.insert(wlines.begin(), forwardedIndicator);
+    }
+
     // Reactions
     int reactionLines = 0;
     static bool reactionsEnabled = UiConfig::GetBool("reactions_enabled");
@@ -329,7 +336,8 @@ void UiHistoryView::Draw()
     for (auto wline = wlines.rbegin(); wline != wlines.rend(); ++wline)
     {
       bool isAttachment = (wline->rfind(attachmentIndicator, 0) == 0);
-      bool isQuote = (wline->rfind(quoteIndicator, 0) == 0);
+      bool isForwarded = msg.isForwarded && (std::next(wline) == wlines.rend());
+      bool isQuote = (wline->rfind(quoteIndicator, 0) == 0) || isForwarded;
       bool isReaction = (reactionLines == 1) && (std::distance(wline, wlines.rbegin()) == 0);
 
       if (isAttachment)
@@ -430,7 +438,9 @@ void UiHistoryView::Draw()
     std::wstring wreceipt = StrUtil::ToWString(msg.isRead ? readIndicator : "");
     std::wstring wedited = StrUtil::ToWString(msg.isEdited ? editedIndicator : "");
     std::wstring wpinned = StrUtil::ToWString(msg.isPinned ? pinnedIndicator : "");
-    std::wstring wheader = wsender + wtime + wreceipt + wedited + wpinned;
+    static const std::string markedIndicator = UiConfig::GetStr("marked_indicator") + " ";
+    std::wstring wmarked = StrUtil::ToWString(m_Model->IsMessageMarkedLocked(*it) ? markedIndicator : "");
+    std::wstring wheader = wmarked + wsender + wtime + wreceipt + wedited + wpinned;
 
     if (developerMode)
     {

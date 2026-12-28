@@ -42,6 +42,7 @@ public:
   int GetHistoryShowCount();
   int GetHistoryLines();
   int GetEntryWidth();
+  bool SetEntryLines(int p_Lines);
   int GetScreenWidth();
   int GetScreenHeight();
   void DecreaseListWidth();
@@ -73,6 +74,9 @@ private:
   const bool m_HistoryEnabled = true;
   int m_ListWidth = 14;
   int m_EntryHeight = 4;
+  int m_EntryHeightMin = 4;
+  int m_EntryHeightMaxPercent = 50;
+  bool m_FrameDirty = true;
 
   friend class UiModel;
 };

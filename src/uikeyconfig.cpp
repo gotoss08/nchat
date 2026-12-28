@@ -35,7 +35,7 @@ void UiKeyConfig::InitKeyCodes(bool p_MapKeys)
     { "KEY_NONE", -1 },
 
     // ctrl keys
-    { "KEY_CTRL@", 0 },
+    { "KEY_CTRL@", ReserveVirtualKeyCode() },
     { "KEY_CTRLA", 1 },
     { "KEY_CTRLB", 2 },
     { "KEY_CTRLC", 3 },
@@ -259,6 +259,7 @@ void UiKeyConfig::Init(bool p_MapKeys)
     { "terminal_resize", "KEY_RESIZE" },
     { "auto_compose", "\\33\\151" }, // alt/opt-i
     { "select_mention", "\\33\\62" }, // alt/opt-2
+    { "mark_msg", "\\33\\155" }, // alt/opt-m
     { "tab", "\\33\\11" }, // alt/opt-tab
   };
 
@@ -348,6 +349,70 @@ std::string UiKeyConfig::GetKeySequence(int p_KeyCode)
 
   free(keyStr);
   return keySequence;
+}
+
+int UiKeyConfig::GetSequenceKeyCode(const std::string& p_Sequence)
+{
+  // returns the key code for a terminal key code sequence, or -1 if it is not a known key
+  const int keyCode = key_defined(p_Sequence.c_str());
+  if (keyCode > 0) return GetOffsettedKeyCode(keyCode, true);
+
+  // sequences not in terminfo, which often only has the application mode ones
+  static const std::map<std::string, int> s_SequenceKeyCodes =
+  {
+    { "\033[A", KEY_UP },
+    { "\033[B", KEY_DOWN },
+    { "\033[C", KEY_RIGHT },
+    { "\033[D", KEY_LEFT },
+    { "\033[E", KEY_B2 },
+    { "\033[F", KEY_END },
+    { "\033[H", KEY_HOME },
+    { "\033[P", KEY_F(1) },
+    { "\033[Q", KEY_F(2) },
+    { "\033[R", KEY_F(3) },
+    { "\033[S", KEY_F(4) },
+    { "\033[Z", KEY_BTAB },
+    { "\033[1~", KEY_HOME },
+    { "\033[2~", KEY_IC },
+    { "\033[3~", KEY_DC },
+    { "\033[4~", KEY_END },
+    { "\033[5~", KEY_PPAGE },
+    { "\033[6~", KEY_NPAGE },
+    { "\033[7~", KEY_HOME },
+    { "\033[8~", KEY_END },
+    { "\033[11~", KEY_F(1) },
+    { "\033[12~", KEY_F(2) },
+    { "\033[13~", KEY_F(3) },
+    { "\033[14~", KEY_F(4) },
+    { "\033[15~", KEY_F(5) },
+    { "\033[17~", KEY_F(6) },
+    { "\033[18~", KEY_F(7) },
+    { "\033[19~", KEY_F(8) },
+    { "\033[20~", KEY_F(9) },
+    { "\033[21~", KEY_F(10) },
+    { "\033[23~", KEY_F(11) },
+    { "\033[24~", KEY_F(12) },
+  };
+  auto it = s_SequenceKeyCodes.find(p_Sequence);
+  return (it != s_SequenceKeyCodes.end()) ? GetOffsettedKeyCode(it->second, true) : -1;
+}
+
+int UiKeyConfig::GetChordKey(const std::string& p_Chord)
+{
+  // chords in Emacs notation, "C-x" or "M-x"
+  const char ch = p_Chord.back();
+  if (p_Chord == "C-@") return GetKeyCode("KEY_CTRL@");
+
+  if (p_Chord[0] == 'C') return toupper(ch) - '@';
+
+  char keyOct[16] = { 0 };
+  snprintf(keyOct, sizeof(keyOct), "\\33\\%o", (unsigned char)ch);
+  return GetOffsettedKeyCode(GetVirtualKeyCodeFromOct(keyOct), true);
+}
+
+bool UiKeyConfig::IsFunctionKey(int p_KeyCode)
+{
+  return (p_KeyCode & GetFunctionKeyOffset()) != 0;
 }
 
 std::vector<std::string> UiKeyConfig::SplitKeyList(const std::string& p_KeyList)

@@ -103,9 +103,10 @@ Interactive Commands for Selected Message:
     Ctrl-w      open link
     Ctrl-x      send reply to selected message
     Ctrl-z      edit selected message
-    Alt-c       copy selected message to clipboard
+    Alt-c       copy selected (or marked) messages to clipboard
+    Alt-m       mark/unmark message, for copying and forwarding several
     Alt-q       jump to quoted/replied message
-    Alt-r       forward selected message
+    Alt-r       forward selected (or marked) messages
     Alt-s       add/remove reaction on selected message
     Alt-w       external message viewer
 
@@ -125,6 +126,39 @@ Interactive Commands for Text Input:
     Alt-v       paste into input buffer from clipboard
     Alt-x       cut input buffer to clipboard
 
+
+Emacs Key Bindings
+------------------
+With `entry_keymap=emacs` in `ui.conf` text is edited using Emacs keys:
+
+    C-f C-b C-n C-p     move by character / line
+    M-f M-b C-a C-e     move by word, to start / end of line
+    M-< M->             move to start / end of text
+    C-d C-k M-d M-DEL   delete character, kill line / word
+    C-SPC C-w M-w       set mark, kill / copy region
+    C-x C-x, C-x h      exchange point and mark, mark all text
+    C-y M-y             yank (including system clipboard), yank previous
+    C-/ C-_ C-x u       undo
+    C-s C-r             incremental search in text
+    C-t M-t             transpose characters / words
+    M-u M-l M-c         uppercase, lowercase, capitalize word
+    C-o                 open line
+    C-u M-0..M-9 M--    numeric argument
+    C-v M-v             history next / previous page
+    C-g                 quit, leave message selection, cancel dialog
+
+    C-c C-c             send message, save edited message
+    C-c C-k             cancel, clear text
+    C-x C-c             quit nchat
+    C-c n / f / p       go to chat / unread chat / pinned message
+    C-c t / e / m       send file, insert emoji / mention
+    C-c v / l / w       open attachment / link, external message viewer
+    C-c d / c           delete chat, external call
+    C-c h / o / y       toggle help, other help, toggle emojis
+
+When a message is selected and no text is entered, the regular keys for selected
+messages apply, except `C-n`, `C-p`, `M-w` (copy) and the `C-c` / `C-x` prefixes.
+Bindings in `key.conf` apply to all other keys.
 
 Supported Platforms
 ===================
@@ -535,13 +569,18 @@ This configuration file holds general user interface settings. Default content:
     emoji_enabled=1
     emoji_width=auto
     entry_height=4
+    entry_height_max_percent=50
+    entry_keymap=default
     failed_indicator=✗
     file_picker_command=
     file_picker_persist_dir=1
+    forwarded_indicator=↪ Forwarded
     help_enabled=1
     help_prefix_ctrl=^
     help_prefix_meta=M-
     home_fetch_all=0
+    keyboard_layout=
+    keyboard_protocol=1
     linefeed_on_enter=1
     link_open_command=
     list_enabled=1
@@ -550,6 +589,7 @@ This configuration file holds general user interface settings. Default content:
     mark_read_any_chat=0
     mark_read_on_view=1
     mark_read_when_inactive=0
+    marked_indicator=●
     message_edit_command=
     message_open_command=
     muted_indicate_unread=1
@@ -727,7 +767,17 @@ some emojis on some terminals.
 
 ### entry_height
 
-Specifies height of text entry area.
+Specifies minimum height of text entry area.
+
+### entry_height_max_percent
+
+The text entry area grows with its text, up to this percentage of the screen
+height. Set to `0` for a fixed height.
+
+### entry_keymap
+
+Specifies key bindings for editing text, `default` or `emacs`. See
+[Emacs Key Bindings](#emacs-key-bindings).
 
 ### failed_indicator
 
@@ -748,6 +798,10 @@ ranger: `ranger --choosefiles='%1'`
 
 Specifies whether the file selection dialog shall persist the directory of
 last selected file.
+
+### forwarded_indicator
+
+Specifies text shown above forwarded messages (WhatsApp).
 
 ### help_enabled
 
@@ -772,6 +826,20 @@ configured in `key.conf`.
 ### home_fetch_all
 
 Specifies whether `home` button shall repeatedly fetch all chat history.
+
+### keyboard_layout
+
+Alt-key bindings work in any keyboard layout. When a character is on different
+keys in different non-Latin layouts, the layout named here is preferred, for
+example `bg` or `ru(phonetic)` (names as in XKB). If not specified, common
+layouts are tried in a built-in order.
+
+### keyboard_protocol
+
+Specifies whether to use the kitty keyboard protocol, or xterm's
+modifyOtherKeys, when supported by the terminal. They make also ctrl-key
+bindings independent of keyboard layout. In other terminals it is up to the
+terminal what is sent for the ctrl key in a non-Latin layout.
 
 ### linefeed_on_enter
 
@@ -821,6 +889,10 @@ false nchat will only mark the messages read upon `next_page` (page down),
 
 Controls whether nchat marks messages in the current chat as read while the
 terminal is inactive.
+
+### marked_indicator
+
+Specifies text to prefix the sender name of marked messages.
 
 ### message_edit_command
 
@@ -1000,6 +1072,7 @@ This configuration file holds user interface key bindings. Default content:
     kill_word=\33\133\63\73\63\176,\33\50,\33\33\133\63\176
     left=KEY_LEFT
     linebreak=KEY_RETURN
+    mark_msg=\33\155
     next_chat=KEY_TAB
     next_page=KEY_NPAGE
     ok=KEY_RETURN

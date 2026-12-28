@@ -23,6 +23,7 @@
 #include "strutil.h"
 
 static TermUtil::Profile s_Profile;
+static TermUtil::Features s_Features;
 
 static const wchar_t s_Vs16Bases[] =
 {
@@ -283,12 +284,28 @@ TermUtil::Profile TermUtil::ProfileFromProbe(int p_Heart, int p_Thumb, int p_Fla
   return profile;
 }
 
-// Measures the terminal's cursor advance for a few samples (one round trip: all
-// samples and cursor position requests are written at once), before curses starts.
-void TermUtil::Probe(bool p_Enabled)
+const TermUtil::Features& TermUtil::GetFeatures()
+{
+  return s_Features;
+}
+
+TermUtil::Features TermUtil::FeaturesFromProbe(const std::string& p_Reply)
+{
+  static const std::regex keyboardRegex("\033\\[\\?\\d+u");
+  static const std::regex synchronizedRegex("\033\\[\\?2026;[123]\\$y");
+  Features features;
+  features.kittyKeyboard = std::regex_search(p_Reply, keyboardRegex);
+  features.synchronizedOutput = std::regex_search(p_Reply, synchronizedRegex);
+  return features;
+}
+
+// Queries optional features and measures the terminal's cursor advance for a few samples
+// (one round trip: all queries, samples and cursor position requests are written at once),
+// before curses starts. Terminals ignore queries they do not support.
+void TermUtil::Probe(bool p_EmojiEnabled)
 {
   s_Profile = Profile();
-  if (!p_Enabled) return;
+  s_Features = Features();
 
   if (!isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO)) return;
 
@@ -309,7 +326,8 @@ void TermUtil::Probe(bool p_Enabled)
     "1\xef\xb8\x8f\xe2\x83\xa3",                // keycap 1
   };
 
-  std::string query = "\0337\033[?1049h\033[>0q"; // save cursor, alternate screen, xtversion
+  // save cursor, alternate screen, xtversion, keyboard protocol, synchronized output
+  std::string query = "\0337\033[?1049h\033[>0q\033[?u\033[?2026$p";
   for (const auto& sample : samples)
   {
     query += "\r\033[2K" + sample + "\033[6n";
@@ -350,6 +368,9 @@ void TermUtil::Probe(bool p_Enabled)
 
   tcsetattr(STDIN_FILENO, TCSANOW, &oldTios);
 
+  s_Features = FeaturesFromProbe(reply);
+  LOG_INFO("term features keyboard %d sync %d", s_Features.kittyKeyboard, s_Features.synchronizedOutput);
+
   std::vector<int> cols;
   static const std::regex cprRegex("\033\\[\\d+;(\\d+)R");
   for (auto it = std::sregex_iterator(reply.begin(), reply.end(), cprRegex); it != std::sregex_iterator(); ++it)
@@ -363,6 +384,8 @@ void TermUtil::Probe(bool p_Enabled)
   const char* termProgram = getenv("TERM_PROGRAM");
   s_Profile.terminal = !xtversion.empty() ? xtversion : ((termProgram != nullptr) ? termProgram : "");
   LOG_INFO("term %s", !s_Profile.terminal.empty() ? s_Profile.terminal.c_str() : "(empty)");
+
+  if (!p_EmojiEnabled) return;
 
   if (cols.size() != samples.size())
   {

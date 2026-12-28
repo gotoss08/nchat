@@ -43,9 +43,14 @@ void UiStatusView::Draw()
   wattron(m_Win, attribute | colorPair);
 
   std::wstring wstatus;
+  const std::wstring entryStatus = m_Model->GetEntryStatusLocked();
   if (currentChat.first.empty() && currentChat.second.empty())
   {
     // Empty status bar until current chat is set
+  }
+  else if (!entryStatus.empty())
+  {
+    wstatus = StrUtil::TrimPadWString(std::wstring(statusVPad, ' ') + entryStatus, m_W);
   }
   else
   {

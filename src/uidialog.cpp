@@ -10,6 +10,8 @@
 #include "strutil.h"
 #include "uicolorconfig.h"
 #include "uidrawutil.h"
+#include "uiemacskeys.h"
+#include "uikeyconfig.h"
 #include "uimodel.h"
 #include "uiview.h"
 
@@ -60,6 +62,13 @@ void UiDialog::SetFooter(const std::string& p_Footer)
 {
   m_Footer = p_Footer;
   DrawBorder();
+}
+
+bool UiDialog::IsCancelKey(wint_t p_Key)
+{
+  static const wint_t keyCancel = UiKeyConfig::GetKey("cancel");
+  static const wint_t keyEmacsCancel = UiKeyConfig::GetChordKey("C-g");
+  return (p_Key == keyCancel) || (UiEmacsKeys::IsEnabled() && (p_Key == keyEmacsCancel));
 }
 
 void UiDialog::DrawBorder()
