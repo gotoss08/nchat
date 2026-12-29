@@ -60,13 +60,14 @@ private:
   TextEdit m_TextEdit;
   std::map<std::string, TextEdit::Buffer> m_Buffers;
   std::map<wint_t, TextEdit::Command> m_Commands;
-  std::map<wint_t, std::string> m_Functions;       // text focus, nchat functions
-  std::map<wint_t, std::string> m_SelectFunctions; // message focus, nchat functions
+  std::map<wint_t, std::string> m_Functions;       // no message selected, nchat functions
+  std::map<wint_t, std::string> m_SelectFunctions; // message selected, nchat functions
   std::map<wint_t, int> m_MetaDigits;
   std::wstring m_Echo;
 
   wint_t m_KeyNextLine = 0;
   wint_t m_KeyPrevLine = 0;
+  wint_t m_KeyCopy = 0;
   wint_t m_KeyMetaMinus = 0;
   wint_t m_KeyIgnore = 0;
 

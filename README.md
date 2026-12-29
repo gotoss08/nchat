@@ -157,9 +157,10 @@ With `entry_keymap=emacs` in `ui.conf` text is edited using Emacs keys:
     C-c d / c           delete chat, external call
     C-c h / o / y       toggle help, other help, toggle emojis
 
-When a message is selected and no text is entered, the regular keys for selected
-messages apply, except `C-n`, `C-p`, `M-w` (copy) and the `C-c` / `C-x` prefixes.
-Bindings in `key.conf` apply to all other keys.
+When a message is selected, `C-v` opens its attachment, `M-w` copies it (unless a
+region is marked in the text) and `C-n` / `C-p` select the next / previous message.
+If no text is entered, the regular keys for selected messages apply as well, except
+the `C-c` / `C-x` prefixes. Bindings in `key.conf` apply to all other keys.
 
 Supported Platforms
 ===================

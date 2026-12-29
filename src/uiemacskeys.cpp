@@ -158,7 +158,7 @@ void UiEmacsKeys::InitKeys()
   m_SelectFunctions[UiKeyConfig::GetChordKey("C-n")] = "down";
   m_SelectFunctions[UiKeyConfig::GetChordKey("C-p")] = "up";
   m_SelectFunctions[UiKeyConfig::GetChordKey("M-w")] = "copy";
-  m_SelectFunctions.erase(UiKeyConfig::GetChordKey("C-v")); // open attachment
+  m_SelectFunctions[UiKeyConfig::GetChordKey("C-v")] = "open";
 
   for (int i = 0; i <= 9; ++i)
   {
@@ -167,6 +167,7 @@ void UiEmacsKeys::InitKeys()
 
   m_KeyNextLine = UiKeyConfig::GetChordKey("C-n");
   m_KeyPrevLine = UiKeyConfig::GetChordKey("C-p");
+  m_KeyCopy = UiKeyConfig::GetChordKey("M-w");
   m_KeyMetaMinus = UiKeyConfig::GetChordKey("M--");
   m_KeyIgnore = UiKeyConfig::GetChordKey("M-x"); // cuts all text in the default key map
 }
@@ -201,18 +202,13 @@ UiEmacsKeys::Action UiEmacsKeys::HandleKey(wint_t& p_Key, Entry p_Entry, int& p_
     return ActionNone;
   }
 
+  auto selectFunction = p_Entry.isSelect ? m_SelectFunctions.find(p_Key) : m_SelectFunctions.end();
   if (!p_Entry.isTextFocus)
   {
     if (IsCtrl(p_Key, 'G')) return ActionEndSelect;
 
-    auto function = m_SelectFunctions.find(p_Key);
-    if (function != m_SelectFunctions.end())
-    {
-      p_Key = UiKeyConfig::GetKey(function->second);
-      return ActionPass;
-    }
-
-    if (!StrUtil::IsValidTextKey(p_Key) || UiKeyConfig::IsFunctionKey(p_Key)) return ActionPass;
+    if ((selectFunction == m_SelectFunctions.end()) &&
+        (!StrUtil::IsValidTextKey(p_Key) || UiKeyConfig::IsFunctionKey(p_Key))) return ActionPass;
   }
 
   if (HandleArgKey(p_Key)) return ActionNone;
@@ -223,6 +219,15 @@ UiEmacsKeys::Action UiEmacsKeys::HandleKey(wint_t& p_Key, Entry p_Entry, int& p_
   m_HasArgDigits = false;
   m_IsArgNegative = false;
   m_Arg = 1;
+
+  // an active region in the text takes precedence for copy
+  const bool isCopyRegion = p_Entry.isTextFocus && (GetActiveMark(p_Entry.id) >= 0) && (p_Key == m_KeyCopy);
+  if ((selectFunction != m_SelectFunctions.end()) && !isCopyRegion)
+  {
+    m_TextEdit.EndSequence();
+    p_Key = UiKeyConfig::GetKey(selectFunction->second);
+    return ActionPass;
+  }
 
   if ((p_Key == m_KeyNextLine) || (p_Key == m_KeyPrevLine))
   {
