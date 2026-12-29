@@ -92,6 +92,11 @@ void UiHistoryView::Draw()
 
   m_HistoryShowCount = 0;
 
+  std::string animatedId;
+  std::string animatedPath;
+  int animatedCols = 0;
+  int animatedRows = 0;
+
   bool firstMessage = true;
   int y = m_PaddedH - 1;
   for (auto it = std::next(messageVec.begin(), messageOffset); it != messageVec.end(); ++it)
@@ -224,6 +229,13 @@ void UiHistoryView::Draw()
                                imageCols, imageRows))
         {
           imagePath = fileInfo.filePath;
+          if (isSelectedMessage)
+          {
+            animatedId = *it;
+            animatedPath = imagePath;
+            animatedCols = imageCols;
+            animatedRows = imageRows;
+          }
         }
       }
 
@@ -513,6 +525,8 @@ void UiHistoryView::Draw()
 
     firstMessage = false;
   }
+
+  UiImages::SetAnimated(animatedId, animatedPath, animatedCols, animatedRows);
 
   wnoutrefresh(m_PaddedWin);
 }

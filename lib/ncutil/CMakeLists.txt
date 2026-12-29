@@ -183,6 +183,13 @@ else()
   message(STATUS "Clipboard: Text")
 endif()
 
+find_package(ZLIB)
+if(ZLIB_FOUND)
+  target_include_directories(ncutil PRIVATE ${ZLIB_INCLUDE_DIRS})
+  target_link_libraries(ncutil PRIVATE ${ZLIB_LIBRARIES})
+  target_compile_definitions(ncutil PRIVATE HAVE_ZLIB_H=1)
+endif()
+
 # Image formats displayed in terminals supporting it
 find_path(TURBOJPEG_INCLUDE_DIR turbojpeg.h)
 find_library(TURBOJPEG_LIBRARY turbojpeg)

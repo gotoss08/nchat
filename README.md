@@ -833,6 +833,18 @@ configured in `key.conf`.
 
 Specifies whether `home` button shall repeatedly fetch all chat history.
 
+### image_max_height
+
+Specifies maximum height, in lines, of images shown in message view.
+
+### images_enabled
+
+Specifies whether to show images (JPEG, PNG, WebP) in message view, in terminals
+supporting it (Ghostty, kitty, Tern). Images in view are downloaded
+automatically, unless `attachment_prefetch=0`. Other terminals, and tmux, show
+the file name. Animated stickers are shown as a still image,
+and played once when their message is selected.
+
 ### keyboard_layout
 
 Alt-key bindings work in any keyboard layout. When a character is on different

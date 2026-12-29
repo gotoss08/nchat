@@ -121,6 +121,16 @@ void UiView::Init()
 
 void UiView::Draw()
 {
+  const bool hasImages = UiImages::HasLoaded();
+  const bool isFrame = m_FrameDirty || hasImages;
+  m_FrameDirty = false;
+  if (isFrame) UiTerm::BeginFrame();
+
+  if (hasImages && UiImages::SendLoaded())
+  {
+    m_UiHistoryView->SetDirty(true);
+  }
+
   m_UiTopView->Draw();
   m_UiHelpView->Draw();
   m_UiStatusView->Draw();

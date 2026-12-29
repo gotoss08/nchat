@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include <functional>
 #include <string>
 
 // Images for the kitty graphics protocol, displayed using Unicode placeholders: the
@@ -33,6 +34,15 @@ public:
   // Returns sequence transferring the image, scaled down to the given cells, or an empty string on failure
   static std::string GetTransfer(const std::string& p_Path, int p_Id, const Size& p_Cells, const Size& p_CellPixels);
   static std::string GetDelete(int p_Id);
+
+  static bool IsAnimated(const std::string& p_Path);
+
+  // Called with the transfer sequence of a frame and its time from start, returns false to stop
+  typedef std::function<bool(const std::string&, int)> FrameFunc;
+
+  // Decodes an animation once, one frame at a time
+  static void Play(const std::string& p_Path, int p_Id, const Size& p_Cells, const Size& p_CellPixels,
+                   const FrameFunc& p_FrameFunc);
 
   // Returns the characters of a cell showing the given part of the image. Its foreground
   // color, as index in the 256-color palette, is the image id.
