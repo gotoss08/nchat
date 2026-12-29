@@ -84,6 +84,8 @@ add_library(ncutil ${LIBRARY_LINKING_TYPE}
   src/strutil.h
   src/sysutil.cpp
   src/sysutil.h
+  src/termimage.cpp
+  src/termimage.h
   src/termkey.cpp
   src/termkey.h
   src/termutil.cpp
@@ -179,6 +181,33 @@ if(FOUND_PNG_H)
   message(STATUS "Clipboard: Text, Image")
 else()
   message(STATUS "Clipboard: Text")
+endif()
+
+# Image formats displayed in terminals supporting it
+find_path(TURBOJPEG_INCLUDE_DIR turbojpeg.h)
+find_library(TURBOJPEG_LIBRARY turbojpeg)
+if(TURBOJPEG_INCLUDE_DIR AND TURBOJPEG_LIBRARY)
+  target_include_directories(ncutil PRIVATE ${TURBOJPEG_INCLUDE_DIR})
+  target_link_libraries(ncutil PRIVATE ${TURBOJPEG_LIBRARY})
+  target_compile_definitions(ncutil PRIVATE HAVE_TURBOJPEG_H=1)
+  message(STATUS "Images: JPEG")
+endif()
+
+find_path(WEBP_INCLUDE_DIR webp/decode.h)
+find_library(WEBP_LIBRARY webp)
+if(WEBP_INCLUDE_DIR AND WEBP_LIBRARY)
+  target_include_directories(ncutil PRIVATE ${WEBP_INCLUDE_DIR})
+  target_link_libraries(ncutil PRIVATE ${WEBP_LIBRARY})
+  target_compile_definitions(ncutil PRIVATE HAVE_WEBP_H=1)
+  message(STATUS "Images: WebP")
+
+  find_path(WEBPDEMUX_INCLUDE_DIR webp/demux.h)
+  find_library(WEBPDEMUX_LIBRARY webpdemux)
+  if(WEBPDEMUX_INCLUDE_DIR AND WEBPDEMUX_LIBRARY)
+    target_link_libraries(ncutil PRIVATE ${WEBPDEMUX_LIBRARY})
+    target_compile_definitions(ncutil PRIVATE HAVE_WEBPDEMUX_H=1)
+    message(STATUS "Images: WebP animated")
+  endif()
 endif()
 
 # External dependencies

@@ -296,6 +296,12 @@ TermUtil::Features TermUtil::FeaturesFromProbe(const std::string& p_Reply)
   Features features;
   features.kittyKeyboard = std::regex_search(p_Reply, keyboardRegex);
   features.synchronizedOutput = std::regex_search(p_Reply, synchronizedRegex);
+
+  // placeholder support cannot be queried, and other terminals having the graphics
+  // protocol show them as garbage
+  static const std::regex graphicsRegex("\033_Gi=1;OK\033\\\\");
+  static const std::regex placeholderRegex("\033P>\\|(kitty|ghostty)");
+  features.images = std::regex_search(p_Reply, graphicsRegex) && std::regex_search(p_Reply, placeholderRegex);
   return features;
 }
 
@@ -326,8 +332,8 @@ void TermUtil::Probe(bool p_EmojiEnabled)
     "1\xef\xb8\x8f\xe2\x83\xa3",                // keycap 1
   };
 
-  // save cursor, alternate screen, xtversion, keyboard protocol, synchronized output
-  std::string query = "\0337\033[?1049h\033[>0q\033[?u\033[?2026$p";
+  // save cursor, alternate screen, xtversion, keyboard protocol, synchronized output, graphics
+  std::string query = "\0337\033[?1049h\033[>0q\033[?u\033[?2026$p\033_Gi=1,s=1,v=1,a=q,t=d,f=24;AAAA\033\\";
   for (const auto& sample : samples)
   {
     query += "\r\033[2K" + sample + "\033[6n";
@@ -336,6 +342,7 @@ void TermUtil::Probe(bool p_EmojiEnabled)
   ssize_t written = write(STDOUT_FILENO, query.c_str(), query.size());
   (void)written;
 
+  static const std::regex cprRegex("\033\\[\\d+;(\\d+)R");
   std::string reply;
   int replies = 0;
   const int timeoutMs = 1000; // one round trip, also over ssh
@@ -350,7 +357,7 @@ void TermUtil::Probe(bool p_EmojiEnabled)
       if (len > 0)
       {
         reply.append(buf, len);
-        replies = std::count(reply.begin(), reply.end(), 'R');
+        replies = std::distance(std::sregex_iterator(reply.begin(), reply.end(), cprRegex), std::sregex_iterator());
       }
     }
     else
@@ -369,10 +376,10 @@ void TermUtil::Probe(bool p_EmojiEnabled)
   tcsetattr(STDIN_FILENO, TCSANOW, &oldTios);
 
   s_Features = FeaturesFromProbe(reply);
-  LOG_INFO("term features keyboard %d sync %d", s_Features.kittyKeyboard, s_Features.synchronizedOutput);
+  LOG_INFO("term features keyboard %d sync %d images %d", s_Features.kittyKeyboard, s_Features.synchronizedOutput,
+           s_Features.images);
 
   std::vector<int> cols;
-  static const std::regex cprRegex("\033\\[\\d+;(\\d+)R");
   for (auto it = std::sregex_iterator(reply.begin(), reply.end(), cprRegex); it != std::sregex_iterator(); ++it)
   {
     cols.push_back(std::stoi((*it)[1].str()) - 1);

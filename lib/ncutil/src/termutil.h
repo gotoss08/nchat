@@ -42,6 +42,7 @@ public:
   {
     bool kittyKeyboard = false;      // kitty keyboard protocol
     bool synchronizedOutput = false; // mode 2026, frames are drawn at once
+    bool images = false;             // kitty graphics protocol with Unicode placeholders
   };
 
   static void Probe(bool p_EmojiEnabled);

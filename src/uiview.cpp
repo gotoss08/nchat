@@ -14,6 +14,7 @@
 #include "uientryview.h"
 #include "uihelpview.h"
 #include "uihistoryview.h"
+#include "uiimages.h"
 #include "uikeyconfig.h"
 #include "uilistborderview.h"
 #include "uilistview.h"
@@ -129,10 +130,6 @@ void UiView::Draw()
   m_UiEntryView->Draw();
 
   // Views only stage their updates (wnoutrefresh), flush all in one go to avoid partially drawn frames
-  const bool isFrame = m_FrameDirty;
-  m_FrameDirty = false;
-  if (isFrame) UiTerm::BeginFrame();
-
   doupdate();
   curs_set(1);
   if (isFrame) UiTerm::EndFrame();

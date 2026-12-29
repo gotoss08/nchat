@@ -24,6 +24,7 @@
 #include "uiconfig.h"
 #include "uicontroller.h"
 #include "uidrawutil.h"
+#include "uiimages.h"
 #include "uikeyconfig.h"
 #include "uikeydump.h"
 #include "uimodel.h"
@@ -91,6 +92,7 @@ void Ui::Cleanup()
   UiKeyConfig::Cleanup();
   EmojiList::Cleanup();
 
+  UiImages::Cleanup();
   wclear(stdscr);
   UiTerm::RestoreModes();
   endwin();

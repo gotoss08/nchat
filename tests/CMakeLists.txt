@@ -35,6 +35,7 @@ add_unit_test(test001)
 add_unit_test(test002)
 add_unit_test(test004)
 add_unit_test(test005)
+add_unit_test(test006)
 
 # Unit tests for telegram
 if(HAS_TELEGRAM)

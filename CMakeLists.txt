@@ -475,6 +475,8 @@ add_executable(nchat
   src/uihelpview.h
   src/uihistoryview.cpp
   src/uihistoryview.h
+  src/uiimages.cpp
+  src/uiimages.h
   src/uikeyconfig.cpp
   src/uikeyconfig.h
   src/uikeydump.cpp

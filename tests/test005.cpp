@@ -79,6 +79,11 @@ static void TestFeatures()
   const TermUtil::Features none = TermUtil::FeaturesFromProbe("\033[?2026;0$y\033[1;3R");
   unittest::ExpectFalse(none.kittyKeyboard);
   unittest::ExpectFalse(none.synchronizedOutput);
+  unittest::ExpectFalse(none.images);
+
+  const std::string graphics = "\033_Gi=1;OK\033\\";
+  unittest::ExpectTrue(TermUtil::FeaturesFromProbe("\033P>|ghostty 1.4\033\\" + graphics).images);
+  unittest::ExpectFalse(TermUtil::FeaturesFromProbe("\033P>|WezTerm 2026\033\\" + graphics).images);
 }
 
 class Editor

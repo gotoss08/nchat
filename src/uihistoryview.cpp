@@ -17,6 +17,7 @@
 #include "uicolorconfig.h"
 #include "uiconfig.h"
 #include "uidrawutil.h"
+#include "uiimages.h"
 #include "uimodel.h"
 
 UiHistoryView::UiHistoryView(const UiViewParams& p_Params)
@@ -178,7 +179,12 @@ void UiHistoryView::Draw()
       wlines.insert(wlines.begin(), quote);
     }
 
+    const int maxMessageLines = (m_PaddedH - 1);
+
     // File attachment
+    std::string imagePath;
+    int imageCols = 0;
+    int imageRows = 0;
     if (!msg.fileInfo.empty())
     {
       FileInfo fileInfo = ProtocolUtil::FileInfoFromHex(msg.fileInfo);
@@ -195,6 +201,29 @@ void UiHistoryView::Draw()
           m_Model->DownloadAttachmentLocked(currentChat.first, currentChat.second, *it,
                                             fileInfo.fileId, DownloadFileActionNone);
           fileInfo = ProtocolUtil::FileInfoFromHex(msg.fileInfo);
+        }
+      }
+
+      // images in view are downloaded in order to be shown
+      static const bool isAttachmentPrefetchNone =
+        (AppConfig::GetNum("attachment_prefetch") == AttachmentPrefetchNone);
+      const bool isImage = UiImages::IsImageName(fileInfo.filePath);
+      if (isImage && !isAttachmentPrefetchNone && (fileInfo.fileStatus == FileStatusNotDownloaded) &&
+          UiModel::IsAttachmentDownloadable(fileInfo))
+      {
+        m_Model->DownloadAttachmentLocked(currentChat.first, currentChat.second, *it,
+                                          fileInfo.fileId, DownloadFileActionNone);
+        fileInfo = ProtocolUtil::FileInfoFromHex(msg.fileInfo);
+      }
+
+      if (isImage && (fileInfo.fileStatus == FileStatusDownloaded))
+      {
+        // leave room for forwarded, quote and caption lines
+        static const int imageMaxHeight = UiConfig::GetNum("image_max_height");
+        if (UiImages::GetCells(fileInfo.filePath, m_PaddedW, std::min(imageMaxHeight, maxMessageLines - 4),
+                               imageCols, imageRows))
+        {
+          imagePath = fileInfo.filePath;
         }
       }
 
@@ -227,8 +256,15 @@ void UiHistoryView::Draw()
         fileStatus = statusDownloadFailed;
       }
 
-      std::wstring fileStr = attachmentIndicator + StrUtil::ToWString(fileName + fileStatus);
-      wlines.insert(wlines.begin(), fileStr);
+      if (!imagePath.empty())
+      {
+        wlines.insert(wlines.begin(), imageRows, std::wstring());
+      }
+      else
+      {
+        std::wstring fileStr = attachmentIndicator + StrUtil::ToWString(fileName + fileStatus);
+        wlines.insert(wlines.begin(), fileStr);
+      }
     }
 
     // Forwarded
@@ -320,7 +356,6 @@ void UiHistoryView::Draw()
       }
     }
 
-    const int maxMessageLines = (m_PaddedH - 1);
     if (firstMessage && ((int)wlines.size() > maxMessageLines))
     {
       wlines.resize(maxMessageLines - 1);
@@ -335,6 +370,22 @@ void UiHistoryView::Draw()
 
     for (auto wline = wlines.rbegin(); wline != wlines.rend(); ++wline)
     {
+      const int imageRow = (int)std::distance(wline, wlines.rend()) - 1 - (msg.isForwarded ? 1 : 0);
+      if ((imageRow >= 0) && (imageRow < imageRows))
+      {
+        if (isSelectedMessage)
+        {
+          wattron(m_PaddedWin, attributeText | colorPairText);
+          mvwhline(m_PaddedWin, y, 0, ' ', m_PaddedW);
+          wattroff(m_PaddedWin, attributeText | colorPairText);
+        }
+
+        UiImages::DrawRow(m_PaddedWin, y, imagePath, imageCols, imageRows, imageRow);
+        if (--y < 0) break;
+
+        continue;
+      }
+
       bool isAttachment = (wline->rfind(attachmentIndicator, 0) == 0);
       bool isForwarded = msg.isForwarded && (std::next(wline) == wlines.rend());
       bool isQuote = (wline->rfind(quoteIndicator, 0) == 0) || isForwarded;

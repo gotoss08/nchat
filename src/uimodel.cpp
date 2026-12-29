@@ -36,6 +36,7 @@
 #include "uiemojilistdialog.h"
 #include "uifilelistdialog.h"
 #include "uikeyconfig.h"
+#include "uiimages.h"
 #include "uikeyinput.h"
 #include "uiterm.h"
 #include "uimessagedialog.h"
@@ -112,6 +113,8 @@ void UiModel::Impl::TerminalControlPause()
 {
   m_TermLines = LINES;
   m_TermCols = COLS;
+  UiImages::Clear();
+  UpdateHistory();
   UiTerm::RestoreModes();
   endwin();
 }

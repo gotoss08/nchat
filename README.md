@@ -20,6 +20,7 @@ Features
 - Mention users in group chats
 - Send and display message reactions
 - View and save media (documents, photos, videos)
+- Show images in message view (Ghostty, kitty, Tern)
 - Show message read and edited indicators
 - Show user status (online, away, typing)
 - Jump to next unread chat
@@ -292,6 +293,9 @@ functionality.
 
 To support pasting images directly from clipboard `libpng-dev` is needed. On
 X11 systems `libxcb1-dev` and `libx11-dev` are needed as well.
+
+To show images in message view `libturbojpeg0-dev`, `libpng-dev` and
+`libwebp-dev` are needed, for the respective formats.
 
 **Build**
 
@@ -579,6 +583,8 @@ This configuration file holds general user interface settings. Default content:
     help_prefix_ctrl=^
     help_prefix_meta=M-
     home_fetch_all=0
+    image_max_height=15
+    images_enabled=1
     keyboard_layout=
     keyboard_protocol=1
     linefeed_on_enter=1
