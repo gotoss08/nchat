@@ -137,7 +137,7 @@ With `entry_keymap=emacs` in `ui.conf` text is edited using Emacs keys:
     C-d C-k M-d M-DEL   delete character, kill line / word
     C-SPC C-w M-w       set mark, kill / copy region
     C-x C-x, C-x h      exchange point and mark, mark all text
-    C-y M-y             yank (including system clipboard), yank previous
+    C-y M-y             yank (including system clipboard, images), yank previous
     C-/ C-_ C-x u       undo
     C-s C-r             incremental search in text
     C-t M-t             transpose characters / words

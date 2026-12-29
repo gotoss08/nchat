@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+#include "clipboard.h"
 #include "strutil.h"
 #include "termkey.h"
 #include "uiconfig.h"
@@ -249,6 +250,13 @@ UiEmacsKeys::Action UiEmacsKeys::HandleKey(wint_t& p_Key, Entry p_Entry, int& p_
     if ((command->second == TextEdit::KeyboardQuit) && p_Entry.isSelect && (GetActiveMark(p_Entry.id) < 0))
     {
       return ActionEndSelect;
+    }
+
+    if ((command->second == TextEdit::Yank) && Clipboard::HasImage())
+    {
+      m_TextEdit.EndSequence();
+      p_Key = UiKeyConfig::GetKey("paste");
+      return ActionPass;
     }
 
     return RunCommand(p_Entry, command->second, arg, hasArg);
